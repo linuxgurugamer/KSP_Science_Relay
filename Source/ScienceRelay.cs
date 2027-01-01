@@ -840,24 +840,25 @@ namespace ScienceRelay
 					return false;
 
 				ModuleScienceContainer currentContainer = null;
+				int currentPriority = -1;
 
-				for (int j = containers.Count - 1; j >= 0; j--)
+				for (int j = 0; j < containers.Count; j++)
 				{
 					ModuleScienceContainer container = containers[j];
 
 					if (container.capacity != 0 && container.GetData().Length >= container.capacity)
 						continue;
 
-					if (container.allowRepeatedSubjects)
-					{
-						currentContainer = container;
-						break;
-					}
-
-					if (container.HasData(d))
+					if (!container.allowRepeatedSubjects && container.HasData(d))
 						continue;
 
-					currentContainer = container;
+					int priority = containerPriority(container.part, container);
+
+					if (priority > currentPriority)
+					{
+						currentContainer = container;
+						currentPriority = priority;
+					}
 				}
 
 				if (currentContainer != null)
@@ -880,13 +881,13 @@ namespace ScienceRelay
 
 				ProtoPartModuleSnapshot currentContainer = null;
 
+				int currentPriority = -1;
+
 				uint host = 0;
 
 				for (int j = containers.Count - 1; j >= 0; j--)
 				{
 					ProtoPartSnapshot container = containers[j];
-
-					host = container.flightID;
 
 					ProtoPartModuleSnapshot tempContainer = null;
 
@@ -925,16 +926,17 @@ namespace ScienceRelay
 						if (prefabContainer.capacity != 0 && protoData.Count >= prefabContainer.capacity)
 							continue;
 
-						if (prefabContainer.allowRepeatedSubjects)
-						{
-							currentContainer = tempContainer;
-							break;
-						}
-
-						if (HasData(d.subjectID, protoData))
+						if (!prefabContainer.allowRepeatedSubjects && HasData(d.subjectID, protoData))
 							continue;
 
-						currentContainer = tempContainer;
+						int priority = containerPriority(prefab, prefabContainer);
+
+						if (priority > currentPriority)
+						{
+							currentContainer = tempContainer;
+							currentPriority = priority;
+							host = container.flightID;
+						}
 					}
 				}
 
@@ -953,6 +955,15 @@ namespace ScienceRelay
 			}
 
 			return false;
+		}
+
+		// Labs first, then containers that accept duplicate subjects, then everything else
+		private static int containerPriority(Part part, ModuleScienceContainer container)
+		{
+			if (part.FindModuleImplementing<ModuleScienceLab>() != null)
+				return 2;
+
+			return container.allowRepeatedSubjects ? 1 : 0;
 		}
 
         private bool HasData(string id, List<ScienceData> data)
@@ -1060,8 +1071,6 @@ namespace ScienceRelay
 				if (p == null)
 					continue;
 
-				bool b = false;
-
 				for (int j = p.modules.Count - 1; j >= 0; j--)
 				{
 					ProtoPartModuleSnapshot mod = p.modules[j];
@@ -1072,13 +1081,9 @@ namespace ScienceRelay
 					if (mod.moduleName == "ModuleScienceContainer")
 					{
 						parts.Add(p);
-						b = true;
 						break;
 					}
 				}
-
-				if (b)
-					break;
 			}
 
 			return parts;
